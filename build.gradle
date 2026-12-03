@@ -15,6 +15,7 @@ repositories {
 }
 ext {
 	set('springCloudVersion', '2025.0.0')
+	set('testcontainers.version', '1.21.4')
 }
 dependencies {
 	implementation 'org.springframework.boot:spring-boot-starter-web'
