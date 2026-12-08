@@ -1,6 +1,5 @@
 package com.seedkeepers.catalogservice.lot;
 
-import java.time.Instant;
 import java.util.List;
 import com.seedkeepers.catalogservice.config.SecurityConfig;
 import org.junit.jupiter.api.Test;
@@ -15,7 +14,6 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -30,16 +28,15 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @Import(SecurityConfig.class)
 class LotControllerTests {
 
-    private static final String PATH = "/lots/1/reservations";
-    private static final String BODY = """
-            {"packets":2,"growingPlan":"Home garden"}
+    private static final String NEW_LOT = """
+            {"variety":"Brandywine tomato","packets":4}
             """;
 
     @Autowired
     MockMvc mvc;
 
     @MockitoBean
-    ReservationService service;
+    LotService service;
 
     @MockitoBean
     JwtDecoder decoder;
@@ -70,80 +67,65 @@ class LotControllerTests {
     }
 
     @Test
-    void memberReservesWithTokenIdentity() throws Exception {
-        var saved = new Reservation(10L, 1L, "maya-sub", 2, "Home garden",
-                Instant.parse("2026-12-02T12:00:00Z"));
-        when(service.reserve(eq(1L), eq("maya-sub"), any())).thenReturn(saved);
-        mvc.perform(post(PATH).with(member())
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {"packets":2,"growingPlan":"Home garden","memberId":"milo"}
-                                """))
+    void librarianRegistersLot() throws Exception {
+        when(service.register(any())).thenReturn(new Lot(4L, "Brandywine tomato", 4, 0));
+        mvc.perform(post("/lots").with(librarian())
+                        .contentType(MediaType.APPLICATION_JSON).content(NEW_LOT))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.id").value(10))
-                .andExpect(jsonPath("$.memberId").value("maya-sub"));
-        verify(service).reserve(1L, "maya-sub", new ReservationRequest(2, "Home garden"));
+                .andExpect(jsonPath("$.id").value(4))
+                .andExpect(jsonPath("$.packets").value(4));
+        verify(service).register(new NewLotRequest("Brandywine tomato", 4));
     }
 
     @Test
-    void zeroPacketsReturns400() throws Exception {
-        mvc.perform(post(PATH).with(member())
+    void memberCannotRegister() throws Exception {
+        mvc.perform(post("/lots").with(member())
+                        .contentType(MediaType.APPLICATION_JSON).content(NEW_LOT))
+                .andExpect(status().isForbidden());
+        verifyNoInteractions(service);
+    }
+
+    @Test
+    void noTokenReturns401() throws Exception {
+        mvc.perform(post("/lots").contentType(MediaType.APPLICATION_JSON).content(NEW_LOT))
+                .andExpect(status().isUnauthorized());
+        verifyNoInteractions(service);
+    }
+
+    @Test
+    void blankVarietyReturns400() throws Exception {
+        mvc.perform(post("/lots").with(librarian())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"packets\":0,\"growingPlan\":\"Home garden\"}"))
+                        .content("{\"variety\":\"  \",\"packets\":4}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
         verifyNoInteractions(service);
     }
 
     @Test
+    void zeroPacketsReturns400() throws Exception {
+        mvc.perform(post("/lots").with(librarian())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"variety\":\"Brandywine tomato\",\"packets\":0}"))
+                .andExpect(status().isBadRequest());
+        verifyNoInteractions(service);
+    }
+
+    @Test
     void fractionalPacketsReturns400() throws Exception {
-        mvc.perform(post(PATH).with(member())
+        mvc.perform(post("/lots").with(librarian())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"packets\":1.5,\"growingPlan\":\"Home garden\"}"))
+                        .content("{\"variety\":\"Brandywine tomato\",\"packets\":1.5}"))
                 .andExpect(status().isBadRequest());
         verifyNoInteractions(service);
     }
 
     @Test
-    void missingGrowingPlanReturns400() throws Exception {
-        mvc.perform(post(PATH).with(member())
+    void oldReservationRouteIsGone() throws Exception {
+        mvc.perform(post("/lots/1/reservations").with(member())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"packets\":1}"))
-                .andExpect(status().isBadRequest());
+                        .content("{\"packets\":1,\"growingPlan\":\"Home garden\"}"))
+                .andExpect(status().is4xxClientError());
         verifyNoInteractions(service);
-    }
-
-    @Test
-    void noTokenReturns401() throws Exception {
-        mvc.perform(post(PATH).contentType(MediaType.APPLICATION_JSON).content(BODY))
-                .andExpect(status().isUnauthorized());
-        verifyNoInteractions(service);
-    }
-
-    @Test
-    void librarianCannotReserve() throws Exception {
-        mvc.perform(post(PATH).with(librarian()).contentType(MediaType.APPLICATION_JSON).content(BODY))
-                .andExpect(status().isForbidden());
-        verifyNoInteractions(service);
-    }
-
-    @Test
-    void unknownLotReturns404() throws Exception {
-        when(service.reserve(eq(999L), eq("maya-sub"), any())).thenThrow(new LotNotFoundException(999));
-        mvc.perform(post("/lots/999/reservations").with(member())
-                        .contentType(MediaType.APPLICATION_JSON).content(BODY))
-                .andExpect(status().isNotFound())
-                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
-                .andExpect(jsonPath("$.status").value(404));
-    }
-
-    @Test
-    void notEnoughPacketsReturns409() throws Exception {
-        when(service.reserve(eq(1L), eq("maya-sub"), any())).thenThrow(new InsufficientStockException(1));
-        mvc.perform(post(PATH).with(member())
-                        .contentType(MediaType.APPLICATION_JSON).content(BODY))
-                .andExpect(status().isConflict())
-                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
-                .andExpect(jsonPath("$.status").value(409));
     }
 }
