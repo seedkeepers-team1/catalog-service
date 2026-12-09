@@ -10,11 +10,22 @@ public class LotErrors {
 
     @ExceptionHandler(LotNotFoundException.class)
     ProblemDetail notFound(LotNotFoundException e) {
-        return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, e.getMessage());
+        return problem(HttpStatus.NOT_FOUND, e, "LOT_NOT_FOUND");
     }
 
     @ExceptionHandler(InsufficientStockException.class)
-    ProblemDetail conflict(InsufficientStockException e) {
-        return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, e.getMessage());
+    ProblemDetail notEnough(InsufficientStockException e) {
+        return problem(HttpStatus.CONFLICT, e, "INSUFFICIENT_STOCK");
+    }
+
+    @ExceptionHandler(AllocationMismatchException.class)
+    ProblemDetail mismatch(AllocationMismatchException e) {
+        return problem(HttpStatus.CONFLICT, e, "ALLOCATION_CONFLICT");
+    }
+
+    private static ProblemDetail problem(HttpStatus status, RuntimeException e, String code) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, e.getMessage());
+        problem.setProperty("code", code);
+        return problem;
     }
 }
