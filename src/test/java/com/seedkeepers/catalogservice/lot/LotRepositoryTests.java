@@ -59,4 +59,13 @@ class LotRepositoryTests {
                 .extracting(Lot::id)
                 .containsExactly(2L, 1L);
     }
+
+    @Test
+    void newLotShowsUpInTheList() {
+        Lot saved = lots.save(new Lot(null, "Brandywine tomato", 4, null));
+        assertThat(saved.id()).isNotNull();
+        assertThat(lots.findByPacketsGreaterThanOrderByVarietyAsc(0))
+                .extracting(Lot::variety)
+                .contains("Brandywine tomato");
+    }
 }

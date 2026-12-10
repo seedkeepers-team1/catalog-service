@@ -7,7 +7,7 @@ import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 
 @JsonIgnoreProperties(ignoreUnknown = true)
-public record ReservationRequest(
-        @NotNull @Positive Integer packets,
-        @NotBlank @Size(max = 1000) String growingPlan) {
+public record NewLotRequest(
+        @NotBlank @Size(max = 255) String variety,
+        @NotNull @Positive Integer packets) {
 }
