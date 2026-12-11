@@ -22,7 +22,6 @@ public class SecurityConfig {
                         .requestMatchers("/actuator/health/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/lots").hasAnyRole("member", "librarian")
                         .requestMatchers(HttpMethod.POST, "/lots").hasRole("librarian")
-                        .requestMatchers(HttpMethod.POST, "/internal/lots/*/allocations").hasRole("member")
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(oauth2 -> oauth2.jwt(jwt -> jwt.jwtAuthenticationConverter(converter)))
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))

@@ -25,11 +25,23 @@ spring:
     mapper:
       allow-coercion-of-scalars: false
   cloud:
+    function:
+      definition: orderPlaced
     stream:
-      output-bindings: seedPacketsReserved-out-0
+      output-bindings: seedPacketsReserved-out-0;stockAllocated-out-0;stockRejected-out-0
       bindings:
         seedPacketsReserved-out-0:
           destination: seed-packets-reserved
+          content-type: application/json
+        orderPlaced-in-0:
+          destination: order-placed
+          group: catalog-service
+          content-type: application/json
+        stockAllocated-out-0:
+          destination: stock-allocated
+          content-type: application/json
+        stockRejected-out-0:
+          destination: stock-rejected
           content-type: application/json
   security:
     oauth2:
